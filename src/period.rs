@@ -1,8 +1,6 @@
-use std::fmt::{Debug, Display};
+use std::fmt::Display;
 
-use log::debug;
-
-use crate::{incomeasset::IncomeAsset, market::MarketConditions, utils};
+use crate::{incomeasset::IncomeAsset, market::MarketConditions};
 
 pub struct Period<'a> {
     id: usize,
@@ -48,7 +46,7 @@ impl<'a> Period<'a> {
 impl<'a> Display for Period<'a> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "----")?;
-        writeln!(f, "{}  Age: {:.1}", self.id, self.age)?;
+        writeln!(f, "{}  Age: {:.2}", self.id, self.age)?;
 
         write!(
             f,
@@ -70,7 +68,7 @@ impl<'a> Display for Period<'a> {
         writeln!(f)?;
         writeln!(
             f,
-            "Total Unlocked: ${:.2}",
+            "Total  Unlocked: ${:.2}",
             self.income_asset.total_unlocked_assets_value(self.age)
                 + self.income_asset.total_unlocked_income_value(self.age),
         )?;

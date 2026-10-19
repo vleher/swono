@@ -34,15 +34,15 @@ impl<'a> IncomeAsset<'a> {
         self.income_list.iter().map(|i| i.value()).sum()
     }
 
-    pub fn asset_list(&self) -> &Vec<AssetWithValue> {
+    pub fn asset_list(&self) -> &Vec<AssetWithValue<'_>> {
         &self.asset_list
     }
 
-    pub fn income_list(&self) -> &Vec<IncomeWithValue> {
+    pub fn income_list(&self) -> &Vec<IncomeWithValue<'_>> {
         &self.income_list
     }
 
-    pub fn assets_unlocked(&self, age: f64) -> Vec<AssetWithValue> {
+    pub fn assets_unlocked(&self, age: f64) -> Vec<AssetWithValue<'_>> {
         self.asset_list
             .iter()
             .filter(|a| a.is_accessable(age))
@@ -50,7 +50,15 @@ impl<'a> IncomeAsset<'a> {
             .collect()
     }
 
-    pub fn income_unlocked(&self, age: f64) -> Vec<IncomeWithValue> {
+    pub fn assets_locked(&self, age: f64) -> Vec<AssetWithValue<'_>> {
+        self.asset_list
+            .iter()
+            .filter(|a| !a.is_accessable(age))
+            .cloned()
+            .collect()
+    }
+
+    pub fn income_unlocked(&self, age: f64) -> Vec<IncomeWithValue<'_>> {
         self.income_list
             .iter()
             .filter(|i| i.is_accessable(age))

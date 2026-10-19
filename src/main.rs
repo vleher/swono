@@ -176,41 +176,57 @@ fn process_simulation_results(
 }
 
 fn simulate(income_asset: IncomeAsset, user: &User, market: &MarketConditions) {
-    // For each period, calculate the locked asset and unlocked assets
-    let total_periods = user.length_of_retirement() as usize * market.periods_in_year();
-
-    // Final period
-    let age_at_p = utils::calculate_age(user, total_periods, market.periods_in_year());
-    let final_period = Period::new(total_periods, age_at_p, income_asset.clone(), market);
+    // Total periods left
+    let total_periods =
+        user.length_of_retirement(income_asset.input_date()) * market.periods_in_year() as f64;
 
     // Current period
-    let age_at_p = utils::calculate_age(user, 0, market.periods_in_year());
-    let mut current_period = Period::new(0, age_at_p, income_asset.clone(), market);
+    let current_age =
+        utils::calculate_age(user, income_asset.input_date(), 0, market.periods_in_year());
+    let mut current_period = Period::new(0, current_age, income_asset.clone(), market);
+
+    // Current unlocked assets
+    let assets_now = current_period
+        .income_asset()
+        .total_unlocked_assets_value(current_age);
+    let assets_future = current_period
+        .income_asset()
+        .total_locked_assets_value(current_age);
+
+    // Next unlock period
+    let next_unlock_age = current_period
+        .income_asset()
+        .assets_locked(current_age)
+        .iter()
+        .map(|a| a.config().start_age())
+        .min_by(|a, b| a.partial_cmp(b).expect("Reason"))
+        .unwrap_or_default();
+
+    // Periods until the next assets unlocks
+    let next_unlock_period = (next_unlock_age - current_age) * market.periods_in_year() as f64;
+    info!("Age {current_age:.2} : NextUnlockAge {next_unlock_age:.2} : {next_unlock_period:.2} TotalPeriodsLeft: {total_periods:.2}");
+
+    let front_loading_factor = f64::min(0.99999, user.buffer());
+    let withdrawal_unlocked = assets_now * (1.0 - front_loading_factor)
+        / (1.0 - front_loading_factor.powf(next_unlock_period));
+
+    let withdrawal_total = (assets_now + assets_future) * (1.0 - front_loading_factor)
+        / (1.0 - front_loading_factor.powf(total_periods));
 
     let current_income = current_period
         .income_asset()
-        .total_unlocked_income_value(user.current_age())
+        .total_unlocked_income_value(current_age)
         / market.periods_in_year() as f64;
-
-    let min_asset_withdrawal =
-        current_period.income_asset().total_asset_value() / total_periods as f64;
-    let min_spending = min_asset_withdrawal + current_income;
 
     let factor = current_period
         .income_asset()
-        .total_unlocked_assets_value(user.current_age())
+        .total_unlocked_assets_value(current_age)
         / current_period.income_asset().total_asset_value();
 
-    current_period.set_spending(min_spending);
+    let spending_allassets = withdrawal_total + current_income;
+    let spending_unlocked = withdrawal_unlocked + current_income;
+    current_period.set_spending(f64::min(spending_unlocked, spending_allassets));
 
-    let max_asset_withdrawal =
-        final_period.income_asset().total_asset_value() * factor / total_periods as f64;
-    let max_spending = max_asset_withdrawal + current_income;
-
-    debug!("{}", final_period);
     info!("{}", current_period);
-    info!(
-        "Unlocked Factor: {:.2} Spending Min: ${:.2} ({min_asset_withdrawal:.2}) Max: ${:.2} ({max_asset_withdrawal:.2})",
-        factor, min_spending, max_spending
-    );
+    info!("UnlockedAssetsFactor: {factor:.2} Spending (All Assets): ${spending_allassets:.2} Spending (Unlocked Assets): ${spending_unlocked:.2}");
 }

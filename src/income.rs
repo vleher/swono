@@ -1,11 +1,8 @@
 use std::fmt::{self, Display};
 
-use log::{debug, info};
 use serde::{Deserialize, Serialize};
 
 use super::asset::AccountType;
-use crate::user::User;
-use crate::utils::calculate_compound;
 
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct Income {
