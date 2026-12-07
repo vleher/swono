@@ -13,7 +13,7 @@ use config::Configuration;
 use env_logger::Env;
 use income::IncomeWithValue;
 use incomeasset::IncomeAsset;
-use simplecsv::csv::CSVFile;
+use simplecsv::csv::{CSVBuilder, CSVFile};
 
 use log::{debug, error, info};
 use std::io::Write;
@@ -43,8 +43,13 @@ fn application() -> Result<(), Box<dyn std::error::Error>> {
     let complete_asset_list = load_income_assets(&input_data, configuration);
     let current_user = configuration.user();
     let market = configuration.market();
+    let output_builder =
+        CSVBuilder::new().header("age,total_asset,unlocked_asset,spending".to_lowercase());
+
     // Process simulation logic with loaded configuration
-    process_simulation_results(complete_asset_list, current_user, market)?;
+    let rows = process_simulation_results(complete_asset_list, current_user, market)?;
+
+    let _ = output_builder.rows(rows).build().save_to_file("output.csv");
 
     info!("\n{current_user:?}");
     Ok(())
@@ -160,7 +165,8 @@ fn process_simulation_results(
     complete_asset_list: Vec<IncomeAsset>,
     current_user: &User,
     market: &MarketConditions,
-) -> Result<(), Box<dyn std::error::Error>> {
+) -> Result<Vec<String>, Box<dyn std::error::Error>> {
+    let mut rows: Vec<String> = Vec::new();
     for current_incomeasset in complete_asset_list {
         info!("\n-----------------------------------");
         let total_starting_asset: f64 = current_incomeasset.total_asset_value();
@@ -170,12 +176,13 @@ fn process_simulation_results(
         );
 
         // Process the current line
-        simulate(current_incomeasset, current_user, market);
+        let result = simulate(current_incomeasset, current_user, market);
+        rows.push(result);
     }
-    Ok(())
+    Ok(rows)
 }
 
-fn simulate(income_asset: IncomeAsset, user: &User, market: &MarketConditions) {
+fn simulate(income_asset: IncomeAsset, user: &User, market: &MarketConditions) -> String {
     // Total periods left
     let total_periods =
         user.length_of_retirement(income_asset.input_date()) * market.periods_in_year() as f64;
@@ -229,4 +236,8 @@ fn simulate(income_asset: IncomeAsset, user: &User, market: &MarketConditions) {
 
     info!("{}", current_period);
     info!("UnlockedAssetsFactor: {factor:.2} Spending (All Assets): ${spending_allassets:.2} Spending (Unlocked Assets): ${spending_unlocked:.2}");
+    format!(
+        "{current_age:.2},{assets_now},{},{spending_allassets:.2}",
+        income_asset.total_asset_value()
+    )
 }
